@@ -1,0 +1,24 @@
+id = "chatgpt"
+name = "ChatGPT"
+color = "#10A37F"
+url = "https://chatgpt.com/"
+# OpenAI's and Google's sign-in refuse the web view's bare user agent; they accept a desktop
+# browser's.
+user_agent = "webkit"
+# ChatGPT and its sign-in (auth.openai.com), its static and upload hosts, and the sign-ins it
+# offers besides e-mail: Google, Microsoft and Apple.
+internal_hosts = [
+  "chatgpt.com",
+  "*.chatgpt.com",
+  "openai.com",
+  "*.openai.com",
+  "*.oaistatic.com",
+  "*.oaiusercontent.com",
+  "accounts.google.com",
+  "login.live.com",
+  "login.microsoftonline.com",
+  "appleid.apple.com",
+]
+# The microphone, for voice mode.
+allow_media = true
+# No [unread] rule: ChatGPT has no unread messages, and its title is the open chat's.

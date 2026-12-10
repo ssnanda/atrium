@@ -52,6 +52,7 @@ const BUILTIN_TOML: &[(&str, &str)] = &[
     ),
     ("teams", include_str!("../../../../services/teams.toml")),
     ("bluesky", include_str!("../../../../services/bluesky.toml")),
+    ("chatgpt", include_str!("../../../../services/chatgpt.toml")),
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -156,6 +157,7 @@ mod tests {
             ("rainbow", true),
             ("linkedin", false),
             ("mastodon", false),
+            ("chatgpt", true),
         ] {
             assert_eq!(c.get(id).unwrap().allow_media, media, "{id}");
         }
