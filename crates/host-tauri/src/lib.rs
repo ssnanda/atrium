@@ -34,6 +34,7 @@ mod notifications;
 mod page_hooks;
 mod platform;
 mod quit;
+mod wake_cover;
 mod webviews;
 #[cfg(not(target_os = "macos"))]
 mod window_shortcuts;
@@ -205,6 +206,8 @@ pub struct TauriHost<R: Runtime> {
     config_dir: Option<PathBuf>,
     /// Development aid appended to every service view's init script.
     extra_init_script: Option<String>,
+    /// Snapshots that cover views waking from hibernation (see `wake_cover`).
+    wake_covers: wake_cover::SharedWakeCovers,
 }
 
 impl<R: Runtime> TauriHost<R> {
@@ -226,6 +229,7 @@ impl<R: Runtime> TauriHost<R> {
             menus: Mutex::default(),
             config_dir: None,
             extra_init_script: None,
+            wake_covers: Arc::default(),
         };
         host.register_notification_clicks();
         downloads::sweep_staging(&host.app, &host.logger);

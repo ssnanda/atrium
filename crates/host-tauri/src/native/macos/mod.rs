@@ -151,6 +151,27 @@ pub(crate) fn set_visible<R: Runtime>(webview: &Webview<R>, visible: bool) -> Po
     super::child_views::set_visible(webview, visible)
 }
 
+/// Snapshots `webview`'s page; `done` gets it as JPEG, or None (see `wake_cover`).
+pub(crate) fn capture_snapshot<R: Runtime>(
+    webview: &Webview<R>,
+    done: Box<dyn FnOnce(Option<Vec<u8>>) + Send>,
+) {
+    // A view that is gone has nothing to snapshot: `done` is then never called.
+    let _ = webview.with_webview(move |platform| platform_ffi::capture_snapshot(&platform, done));
+}
+
+/// Covers `webview` with the JPEG image `jpeg` until [`uncover_view`].
+pub(crate) fn cover_view<R: Runtime>(webview: &Webview<R>, jpeg: Arc<Vec<u8>>) {
+    let _ = webview.with_webview(move |platform| {
+        platform_ffi::cover_view(&platform, &jpeg);
+    });
+}
+
+/// Removes the cover of `webview`, if any.
+pub(crate) fn uncover_view<R: Runtime>(webview: &Webview<R>) {
+    let _ = webview.with_webview(|platform| platform_ffi::uncover_view(&platform));
+}
+
 /// Reloads `webview` from its origin, bypassing the cache.
 pub(crate) fn force_reload<R: Runtime>(webview: &Webview<R>, _logger: &Logger) -> PortResult {
     webview

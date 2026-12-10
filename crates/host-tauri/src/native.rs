@@ -118,6 +118,10 @@ fn _platform_interface<R: Runtime, M: Manager<R>>() {
     let _: fn(&Webview<R>, Bounds) -> PortResult = place;
     let _: fn(&Webview<R>, bool) -> PortResult = set_visible;
     let _: fn(&Webview<R>, &Logger) -> PortResult = force_reload;
+    // Wake from hibernation: a snapshot of the page covers its new view (`wake_cover`).
+    let _: fn(&Webview<R>, Box<dyn FnOnce(Option<Vec<u8>>) + Send>) = capture_snapshot;
+    let _: fn(&Webview<R>, Arc<Vec<u8>>) = cover_view;
+    let _: fn(&Webview<R>) = uncover_view;
     // Do Not Disturb: audio mute (capture untouched) and, where the engine reports it, capture.
     let _: fn(&Webview<R>, bool, &Logger) = set_audio_muted;
     let _: fn(&Webview<R>, OnCapture, &Logger) = observe_capture;

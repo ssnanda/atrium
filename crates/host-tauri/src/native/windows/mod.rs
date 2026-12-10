@@ -121,6 +121,19 @@ pub(crate) fn stack_new_view<R: Runtime>(_webview: &Webview<R>, _visible: bool) 
     Ok(())
 }
 
+/// Nothing is captured here: no snapshot covers a waking view (see `wake_cover`).
+pub(crate) fn capture_snapshot<R: Runtime>(
+    _webview: &Webview<R>,
+    _done: Box<dyn FnOnce(Option<Vec<u8>>) + Send>,
+) {
+}
+
+/// Never called without a snapshot (see [`capture_snapshot`]).
+pub(crate) fn cover_view<R: Runtime>(_webview: &Webview<R>, _jpeg: std::sync::Arc<Vec<u8>>) {}
+
+/// Never called without a cover.
+pub(crate) fn uncover_view<R: Runtime>(_webview: &Webview<R>) {}
+
 /// Reloads `webview` past the cache, through the `DevTools` protocol (the only way `WebView2`
 /// offers); a failure is logged.
 pub(crate) fn force_reload<R: Runtime>(webview: &Webview<R>, logger: &Logger) -> PortResult {

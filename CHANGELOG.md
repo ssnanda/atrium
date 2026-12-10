@@ -9,6 +9,12 @@ platform (see [Releasing](https://github.com/dfuchss/atrium/wiki/Releasing#chang
 
 ## [Unreleased]
 
+### Added
+
+#### macOS
+
+- A hibernated account opens instantly: it shows the page as you left it until the page has loaded again behind it (at most 15 seconds), instead of a blank or loading page
+
 ## 0.7.0
 
 Downloads can ask where to save them: a new option in Settings → General opens a save dialog for each download instead of saving it straight into Downloads. Dragging a file onto a page, for example into a chat to send it, works again on macOS and Linux, and on macOS in every account, not only the one opened last.

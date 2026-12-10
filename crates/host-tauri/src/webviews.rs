@@ -19,6 +19,7 @@ use crate::links::{CLOSE_HOOK, LinkPolicy};
 use crate::logger::spawn_logged;
 use crate::native;
 use crate::page_hooks::{navigation_hook, permission_hook};
+use crate::wake_cover;
 use crate::{Input, TauriHost, port_err};
 
 /// Time `WebKit` gets to delete the browsing data before the view reloads.
@@ -98,12 +99,17 @@ impl<R: Runtime> TauriHost<R> {
         });
         let (feed_title, feed_load) = (self.feed.clone(), self.feed.clone());
         let (load_logger, load_dialogs) = (self.logger.clone(), self.dialogs.clone());
+        let wake_covers = self.wake_covers.clone();
         builder
             .on_document_title_changed(move |_, title| {
                 feed_title(Input::TitleChanged { account, title });
             })
-            .on_page_load(move |_, payload| {
+            .on_page_load(move |webview, payload| {
+                if let PageLoadEvent::Started = payload.event() {
+                    wake_cover::load_started(&wake_covers, account);
+                }
                 if let PageLoadEvent::Finished = payload.event() {
+                    wake_cover::load_finished(&wake_covers, &webview, account, &load_logger);
                     load_logger.log(&format!(
                         "[{account}] loaded {}",
                         redact_url(payload.url().as_str())
@@ -179,7 +185,9 @@ impl<R: Runtime> WebviewHost for TauriHost<R> {
             &self.logger,
         );
         native::stack_new_view(&webview, visible)?;
-        if !visible {
+        if visible {
+            wake_cover::cover(&self.wake_covers, &webview, spec.account, &self.logger);
+        } else {
             native::set_visible(&webview, false)?;
         }
         self.logger.log(&format!(
@@ -209,10 +217,13 @@ impl<R: Runtime> WebviewHost for TauriHost<R> {
     }
 
     fn hide(&self, account: Uuid) -> PortResult {
-        native::set_visible(&self.webview(account)?, false)
+        let webview = self.webview(account)?;
+        wake_cover::snapshot(&self.wake_covers, &webview, account);
+        native::set_visible(&webview, false)
     }
 
     fn destroy(&self, account: Uuid) -> PortResult {
+        wake_cover::view_destroyed(&self.wake_covers, account);
         lock_ignoring_poison(&self.muted_accounts).remove(&account);
         // The windows share the account's data store and login: they go with the view.
         for label in popup_labels(&self.app, account) {

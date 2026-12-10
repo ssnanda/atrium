@@ -32,6 +32,7 @@ mod configuration;
 mod reload;
 mod stacking;
 mod wake;
+mod wake_cover;
 
 use std::ffi::CStr;
 use std::ptr::{self, null_mut};
@@ -63,6 +64,7 @@ pub use configuration::{forbid_automatic_windows, service_configuration};
 pub use reload::reload_from_origin;
 pub use stacking::{bring_to_front, send_to_back};
 pub use wake::observe_screens_wake;
+pub use wake_cover::{capture_snapshot, cover_view, uncover_view};
 
 pub(crate) const DONOR_CLASS: &CStr = c"AtriumDialogMethods";
 const PROMPT_FIELD_SIZE: (f64, f64) = (300.0, 24.0);

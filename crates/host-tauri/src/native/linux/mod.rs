@@ -256,6 +256,19 @@ pub(crate) fn set_visible<R: Runtime>(webview: &Webview<R>, visible: bool) -> Po
         .map_err(port_err)
 }
 
+/// Nothing is captured here: no snapshot covers a waking view (see `wake_cover`).
+pub(crate) fn capture_snapshot<R: Runtime>(
+    _webview: &Webview<R>,
+    _done: Box<dyn FnOnce(Option<Vec<u8>>) + Send>,
+) {
+}
+
+/// Never called without a snapshot (see [`capture_snapshot`]).
+pub(crate) fn cover_view<R: Runtime>(_webview: &Webview<R>, _jpeg: std::sync::Arc<Vec<u8>>) {}
+
+/// Never called without a cover.
+pub(crate) fn uncover_view<R: Runtime>(_webview: &Webview<R>) {}
+
 /// Reloads `webview` bypassing the cache: every resource is revalidated with the server.
 pub(crate) fn force_reload<R: Runtime>(webview: &Webview<R>, _logger: &Logger) -> PortResult {
     webview
