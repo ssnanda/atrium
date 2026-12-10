@@ -9,6 +9,12 @@ platform (see [Releasing](https://github.com/dfuchss/atrium/wiki/Releasing#chang
 
 ## [Unreleased]
 
+### Added
+
+#### All platforms
+
+- Gmail as a built-in service. Its unread count comes from Gmail's unread feed of the inbox, so it stays right while another folder or a message is open
+
 ## 0.7.0
 
 Downloads can ask where to save them: a new option in Settings → General opens a save dialog for each download instead of saving it straight into Downloads. Dragging a file onto a page, for example into a chat to send it, works again on macOS and Linux, and on macOS in every account, not only the one opened last.

@@ -1,0 +1,31 @@
+id = "gmail"
+name = "Gmail"
+color = "#EA4335"
+# Start at Google's sign-in, which continues straight to the inbox when signed in.
+url = "https://accounts.google.com/ServiceLogin?service=mail&continue=https://mail.google.com/mail/u/0/"
+# Google's sign-in refuses the web view's bare user agent; it accepts a desktop browser's.
+user_agent = "webkit"
+# ssl.gstatic.com and www.gstatic.com serve Gmail's site icon.
+internal_hosts = ["mail.google.com", "accounts.google.com", "ssl.gstatic.com", "www.gstatic.com"]
+
+[unread]
+# The title ("Inbox (3) - …") shows the count only while the inbox is open, so the poll reads
+# Gmail's unread feed of the inbox instead: in the background every 15 s, with the page's own
+# login, keeping the last count. No value before the first answer or outside mail.google.com.
+poll = '''(() => {
+  if (location.host !== 'mail.google.com') return undefined;
+  const state = (window.__atriumGmailUnread ||= { count: undefined, at: 0 });
+  if (Date.now() - state.at > 15000) {
+    state.at = Date.now();
+    fetch('/mail/u/0/feed/atom', { credentials: 'include', cache: 'no-store' })
+      .then((response) => (response.ok ? response.text() : ''))
+      .then((feed) => {
+        const match = /<fullcount>(\d+)<\/fullcount>/.exec(feed);
+        if (match) state.count = Number(match[1]);
+      })
+      .catch(() => {});
+  }
+  return state.count;
+})()'''
+# Fallback while the poll has no value: the inbox title.
+title_regex = '^[^()]+ \((\d+)\) - '
