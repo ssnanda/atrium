@@ -14,6 +14,7 @@ platform (see [Releasing](https://github.com/dfuchss/atrium/wiki/Releasing#chang
 #### All platforms
 
 - Gmail as a built-in service. Its unread count comes from Gmail's unread feed of the inbox, so it stays right while another folder or a message is open
+- Zoho Mail as a built-in service, for any Zoho region (asked per account, default `zoho.com`). Its unread count adds Zoho Mail's unread mail and chats
 
 ## 0.7.0
 

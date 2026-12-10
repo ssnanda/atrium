@@ -27,7 +27,7 @@ It is written in Rust on top of [Tauri v2](https://v2.tauri.app/) and uses the s
 
 All features: [Features](https://github.com/dfuchss/atrium/wiki/Features).
 
-**Built-in services:** Element / Matrix (any host), Slack, Microsoft Teams, Discord, WhatsApp, Rainbow, LinkedIn (messaging), Mastodon (any instance), Bluesky and Gmail; what Atrium counts as unread for each is on [Built-in services](https://github.com/dfuchss/atrium/wiki/Services). Anything else can be added as a custom service with a name and a URL.
+**Built-in services:** Element / Matrix (any host), Slack, Microsoft Teams, Discord, WhatsApp, Rainbow, LinkedIn (messaging), Mastodon (any instance), Bluesky, Gmail and Zoho Mail (any region); what Atrium counts as unread for each is on [Built-in services](https://github.com/dfuchss/atrium/wiki/Services). Anything else can be added as a custom service with a name and a URL.
 
 | Account settings | Custom services |
 |---|---|

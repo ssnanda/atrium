@@ -1,0 +1,23 @@
+id = "zohomail"
+name = "Zoho Mail"
+color = "#E42527"
+# Zoho keeps each account in one region (data centre), with its own domain: zoho.com, zoho.eu,
+# zoho.in, zoho.com.au, zoho.jp, zohocloud.ca, zoho.sa, … Signed out, mail.<region>/zm/ goes to
+# that region's sign-in and back.
+instance_label = "Region domain"
+instance_default = "zoho.com"
+url = "https://mail.{instance}/zm/"
+user_agent = "webkit"
+# The region's own hosts (mail, accounts, …) and Zoho's static and CDN hosts (site icon, scripts).
+internal_hosts = ["*.{instance}", "*.zoho.com", "*.zohocdn.com", "*.zohostatic.com"]
+allow_media = false
+
+[unread]
+# Zoho Mail's own unread count of its Unread view, plus unread chats; no value until the mail
+# app has loaded.
+poll = '''(() => {
+  const mail = window.zmfolAction?.getUnreadViewCount?.();
+  if (mail === undefined || mail === null) return undefined;
+  const chats = parseInt(document.querySelector('#wms_menu_unreadchats_cnt')?.textContent ?? '', 10);
+  return (parseInt(mail, 10) || 0) + (chats || 0);
+})()'''
