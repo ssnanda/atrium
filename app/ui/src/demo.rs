@@ -29,6 +29,10 @@ pub(crate) fn demo_snapshot() -> Snapshot {
         edit_request: None,
         settings: AppSettings::default(),
         service_errors: vec![],
+        mailbox_open: false,
+        mailbox: vec![],
+        mailbox_folders: vec![],
+        mailbox_reading: None,
         app: AppInfo {
             os: OperatingSystem::MacOs,
             version: "0.1.0-demo".into(),
@@ -157,7 +161,11 @@ fn demo_accounts(services: &[ServiceInfo]) -> Vec<AccountView> {
 /// Applies a command to the demo snapshot the way the core would, as far as the demo needs.
 pub(crate) fn apply_locally(snapshot: &mut Snapshot, command: UiCommand) {
     match command {
-        UiCommand::Select { account } => snapshot.active = Some(account),
+        UiCommand::Select { account } => {
+            snapshot.active = Some(account);
+            snapshot.mailbox_open = false;
+        }
+        UiCommand::OpenMailbox => snapshot.mailbox_open = true,
         UiCommand::SetDialog { open } => snapshot.dialog_open = open,
         UiCommand::SetDnd { enabled } => snapshot.settings.dnd = enabled,
         UiCommand::UpdateSettings { settings } => snapshot.settings = settings,

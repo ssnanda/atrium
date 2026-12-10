@@ -13,11 +13,122 @@ internal_hosts = ["*.{instance}", "*.zoho.com", "*.zohocdn.com", "*.zohostatic.c
 allow_media = false
 
 [unread]
-# Zoho Mail's own unread count of its Unread view, plus unread chats; no value until the mail
-# app has loaded.
+# The count is Zoho Mail's own unread count of its Unread view plus unread chats; no value until
+# the mail app has loaded. For the Unified Mailbox the poll also reads from the page the folders
+# of its tree (`folders`), the selected one (`folder`) and its list of messages (`items`). Zoho's
+# folders and messages have no links, so `folder:<id>` and `mail:<id>` are opened by clicking
+# them: the poll sets `window.__atriumOpen`, which Atrium calls with such a link.
 poll = '''(() => {
   const mail = window.zmfolAction?.getUnreadViewCount?.();
   if (mail === undefined || mail === null) return undefined;
   const chats = parseInt(document.querySelector('#wms_menu_unreadchats_cnt')?.textContent ?? '', 10);
-  return (parseInt(mail, 10) || 0) + (chats || 0);
+  window.__atriumOpen = (url) => {
+    const match = /^(folder|mail):(.+)$/.exec(url);
+    const target = match && document.getElementById(match[2]);
+    if (!target) return false;
+    target.click();
+    return true;
+  };
+  const shown = (element) => element.offsetParent !== null;
+  const text = (element) => (element?.textContent || '').replace(/\s+/g, ' ').trim();
+  let current = null;
+  let section = '';
+  const folders = [];
+  for (const node of document.querySelectorAll('[data-testid="lhs-tree-node"], [data-testid="lhs-tree-tit"]')) {
+    if (!shown(node)) continue;
+    if (node.dataset.testid === 'lhs-tree-tit') {
+      section = text(node);
+      continue;
+    }
+    if (!node.id) continue;
+    const name = text(node.querySelector('[data-testid="lhs-node-txt"]')) || node.getAttribute('title') || node.id;
+    if (node.getAttribute('aria-selected') === 'true') current = 'folder:' + node.id;
+    folders.push({
+      id: 'folder:' + node.id,
+      name,
+      unread: parseInt(text(node.querySelector('[data-testid="lhs-node-cnt"]')), 10) || 0,
+      inbox: section === 'Folders' && name === 'Inbox',
+      shared: section === 'Shared Mailbox',
+      // Views of all the account's own mail, for the Unified Mailbox's All inboxes.
+      view: node.id === 'zm_all' ? 'all' : node.id === 'zm_unread' || (section === 'Views' && name === 'Unread') ? 'unread' : undefined,
+      url: 'folder:' + node.id,
+    });
+  }
+  // Zoho shows a list's time as text: "1:35 PM" today, "MON DEC 7 6:30 PM" or "Nov 20, 2025"
+  // earlier, "Yesterday 4:10 PM". Read as local time; null when it is in another form.
+  const when = (raw) => {
+    const value = raw.replace(/\s+/g, ' ').trim();
+    const clock = /(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(value);
+    let hours = clock ? Number(clock[1]) : 0;
+    const minutes = clock ? Number(clock[2]) : 0;
+    if (clock && clock[3]) hours = (hours % 12) + (/p/i.test(clock[3]) ? 12 : 0);
+    const now = new Date();
+    const months = 'janfebmaraprmayjunjulaugsepoctnovdec';
+    const monthFirst = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b(?:,?\s+(\d{4}))?/i.exec(value);
+    const dayFirst = /\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4}))?/i.exec(value);
+    const date = monthFirst
+      ? { month: monthFirst[1], day: monthFirst[2], year: monthFirst[3] }
+      : dayFirst && { month: dayFirst[2], day: dayFirst[1], year: dayFirst[3] };
+    if (date) {
+      const year = date.year ? Number(date.year) : now.getFullYear();
+      const day = new Date(year, months.indexOf(date.month.toLowerCase()) / 3, Number(date.day), hours, minutes);
+      if (!date.year && day > now) day.setFullYear(year - 1);
+      return day.getTime();
+    }
+    if (!clock) return null;
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
+    if (/yesterday/i.test(value)) day.setDate(day.getDate() - 1);
+    return day.getTime();
+  };
+  const items = [];
+  // Shared mailboxes list their messages as grid rows.
+  for (const row of document.querySelectorAll('[data-testid="mail-item"]')) {
+    if (!shown(row) || !row.id || items.length >= 100) continue;
+    const sender = row.querySelector('span[role="gridcell"][title]');
+    const cells = [...row.querySelectorAll('span[role="gridcell"]:not([title])')].map(text);
+    const snippet = cells.find((cell) => cell.startsWith('-')) || '';
+    const stamp = Number(text(row.querySelector('[data-testid="mail-update-time"] span:last-child')));
+    items.push({
+      from: text(sender) || sender?.getAttribute('title') || '',
+      subject: cells.find((cell) => cell && !cell.startsWith('-')) || '',
+      snippet: snippet.replace(/^-\s*/, ''),
+      time: stamp > 0 ? stamp : null,
+      unread: !!row.querySelector('[data-testid="mail-unread"]'),
+      url: 'mail:' + row.id,
+    });
+  }
+  // The account's own folders and views list them as options, whose label starts with
+  // "Unread email" while unread.
+  for (const row of document.querySelectorAll('.zmList[role="option"]')) {
+    if (!shown(row) || !row.id || items.length >= 100) continue;
+    const sender = row.querySelector('[data-testid="lst-sndr"]');
+    const subject = row.querySelector('[data-testid="lst-sub"]');
+    const snippet = text(subject?.nextElementSibling);
+    items.push({
+      from: text(sender) || sender?.getAttribute('title') || '',
+      subject: text(subject),
+      snippet: snippet.replace(/^-\s*/, ''),
+      time: when(text(row.querySelector('[data-action="date"] span'))),
+      unread: /^unread/i.test(row.getAttribute('aria-label') || ''),
+      url: 'mail:' + row.id,
+    });
+  }
+  // The page shows one folder at a time: the lists of the folders it showed in the last 15
+  // minutes are kept and reported too (each naming its folder), so that the Unified Mailbox can
+  // show several folders together (All shared mailboxes visits them in turn).
+  const store = (window.__atriumZohoMail ||= { lists: {} });
+  if (current && items.length) store.lists[current] = { items, at: Date.now() };
+  const reported = current ? [...items] : [];
+  for (const [folder, list] of Object.entries(store.lists)) {
+    if (folder === current) continue;
+    if (Date.now() - list.at > 15 * 60 * 1000) delete store.lists[folder];
+    else for (const item of list.items) if (reported.length < 300) reported.push({ ...item, folder });
+  }
+  return {
+    address: (/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(document.title) || [])[0],
+    direct: (parseInt(mail, 10) || 0) + (chats || 0),
+    folder: current,
+    items: reported,
+    folders,
+  };
 })()'''

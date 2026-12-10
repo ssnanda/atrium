@@ -30,6 +30,7 @@ mod audio;
 mod hibernation;
 mod icons;
 mod layout;
+mod mailbox;
 mod menus;
 mod services;
 mod settings;

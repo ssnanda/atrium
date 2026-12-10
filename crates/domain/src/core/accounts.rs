@@ -63,8 +63,10 @@ impl Core {
             return self.rejected(format!("select: account {account_id} is disabled"));
         }
         let mut effects = vec![];
-        if self.dialog_open {
+        self.reading = None;
+        if self.dialog_open || self.mailbox_open {
             self.dialog_open = false;
+            self.mailbox_open = false;
             self.edit_request = None;
             effects.push(Effect::SetUiBounds(self.sidebar_bounds()));
         }

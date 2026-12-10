@@ -22,6 +22,100 @@ pub struct Snapshot {
     pub app: AppInfo,
     /// Problems of the last load of `<config>/services/*.toml` (startup or reload).
     pub service_errors: Vec<String>,
+    /// The Unified Mailbox covers the content area (see `AppSettings::unified_mailbox`).
+    #[serde(default)]
+    pub mailbox_open: bool,
+    /// Mail of the Unified Mailbox's accounts, newest first: the folder each account's page
+    /// shows.
+    #[serde(default)]
+    pub mailbox: Vec<MailItem>,
+    /// The folders of the Unified Mailbox's accounts, as their pages list them.
+    #[serde(default)]
+    pub mailbox_folders: Vec<MailFolders>,
+    /// The message in the mailbox's reading pane (see `UiCommand::ReadMail`).
+    #[serde(default)]
+    pub mailbox_reading: Option<Box<MailReading>>,
+}
+
+/// The message the Unified Mailbox's reading pane shows.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailReading {
+    pub account: Uuid,
+    /// The message's link, as in [`MailItem::url`].
+    pub url: String,
+    /// None until the account's page has opened the message and reported it.
+    pub message: Option<MailMessage>,
+}
+
+/// A message as the account's page shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailMessage {
+    pub from: String,
+    pub to: String,
+    pub subject: String,
+    /// Milliseconds since the Unix epoch; None if the page gave no usable time.
+    pub time_ms: Option<i64>,
+    /// The body's HTML as the page has it: untrusted, the UI sanitizes it before showing it.
+    pub html: String,
+}
+
+/// The folders of one account in the Unified Mailbox.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailFolders {
+    pub account: Uuid,
+    /// Id of the folder the account's page shows; None if the page is not in a folder.
+    pub current: Option<String>,
+    pub folders: Vec<MailFolder>,
+    /// The account's email address, if its page shows it.
+    #[serde(default)]
+    pub address: Option<String>,
+}
+
+/// A view of an account's mail that spans its own folders (not shared mailboxes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MailView {
+    /// All its mail.
+    All,
+    /// All its unread mail.
+    Unread,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailFolder {
+    /// Unique within the account, e.g. `#inbox` or `#label/Work`.
+    pub id: String,
+    pub name: String,
+    pub unread: u32,
+    /// The account's inbox (shown in *All inboxes*).
+    pub inbox: bool,
+    /// A mailbox shared with others (listed last).
+    #[serde(default)]
+    pub shared: bool,
+    /// Set if the folder is such a view (used by *All inboxes*, not listed).
+    #[serde(default)]
+    pub view: Option<MailView>,
+    /// Where the account's page opens the folder (absolute or relative to the page).
+    pub url: String,
+}
+
+/// One unread message of an account in the Unified Mailbox, as its page's poll reported it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailItem {
+    pub account: Uuid,
+    pub from: String,
+    pub subject: String,
+    pub snippet: String,
+    /// Milliseconds since the Unix epoch; None if the page gave no usable time.
+    pub time_ms: Option<i64>,
+    /// Where the account's page opens the message: an absolute URL or one relative to the page,
+    /// such as `#inbox/<id>`.
+    pub url: String,
+    #[serde(default)]
+    pub unread: bool,
+    /// Id of the folder the message was listed in (see [`MailFolder::id`]); empty if unknown.
+    #[serde(default)]
+    pub folder: String,
 }
 
 /// A request to show one account's settings. `seq` grows with each request, so asking again for

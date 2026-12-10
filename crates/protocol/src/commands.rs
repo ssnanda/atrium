@@ -12,6 +12,30 @@ pub enum UiCommand {
     Select {
         account: Uuid,
     },
+    /// Show the Unified Mailbox in the content area.
+    OpenMailbox,
+    /// Open a message of the Unified Mailbox: select its account, then load `url` in its page.
+    OpenMail {
+        account: Uuid,
+        url: String,
+    },
+    /// Unified Mailbox: load `url` (a folder) in the account's page without leaving the mailbox.
+    OpenMailFolder {
+        account: Uuid,
+        url: String,
+    },
+    /// Unified Mailbox: open a message in the reading pane. The account's page (hidden) opens
+    /// `url` and its poll reports the message (see `Snapshot::mailbox_reading`).
+    ReadMail {
+        account: Uuid,
+        url: String,
+    },
+    /// Unified Mailbox: close the reading pane.
+    CloseMail,
+    /// Unified Mailbox: open a link of the message read in the browser (http, https, mailto).
+    OpenMailLink {
+        url: String,
+    },
     /// `instance` fills the `{instance}` placeholder of the service URL (workspace, instance host...).
     AddAccount {
         service: String,

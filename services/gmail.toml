@@ -9,23 +9,124 @@ user_agent = "webkit"
 internal_hosts = ["mail.google.com", "accounts.google.com", "ssl.gstatic.com", "www.gstatic.com"]
 
 [unread]
-# The title ("Inbox (3) - …") shows the count only while the inbox is open, so the poll reads
-# Gmail's unread feed of the inbox instead: in the background every 15 s, with the page's own
-# login, keeping the last count. No value before the first answer or outside mail.google.com.
+# The count is the inbox's unread, from Gmail's unread feed (the title shows it only while the
+# inbox is open): fetched in the background every 15 s with the page's own login. For the
+# Unified Mailbox the poll also reads from the page the folders of its navigation (`folders`),
+# the folder it shows (`folder`) and that folder's list of messages (`items`, unread or not).
+# No value before the feed's first answer or outside mail.google.com.
 poll = '''(() => {
   if (location.host !== 'mail.google.com') return undefined;
-  const state = (window.__atriumGmailUnread ||= { count: undefined, at: 0 });
+  const state = (window.__atriumGmail ||= { count: undefined, at: 0, items: [], itemsFolder: null });
   if (Date.now() - state.at > 15000) {
     state.at = Date.now();
     fetch('/mail/u/0/feed/atom', { credentials: 'include', cache: 'no-store' })
       .then((response) => (response.ok ? response.text() : ''))
       .then((feed) => {
-        const match = /<fullcount>(\d+)<\/fullcount>/.exec(feed);
-        if (match) state.count = Number(match[1]);
+        const count = /<fullcount>(\d+)<\/fullcount>/.exec(feed);
+        if (count) state.count = Number(count[1]);
       })
       .catch(() => {});
   }
-  return state.count;
+  if (state.count === undefined) return undefined;
+  const shown = (element) => element.offsetParent !== null;
+  const text = (element) => (element?.textContent || '').replace(/\s+/g, ' ').trim();
+  const folders = [];
+  for (const link of document.querySelectorAll('[role="navigation"] a[href*="#"]')) {
+    if (!shown(link)) continue;
+    const id = link.getAttribute('href').slice(link.getAttribute('href').indexOf('#'));
+    if (folders.some((folder) => folder.id === id)) continue;
+    const unread = /(\d+) unread/.exec(link.getAttribute('aria-label') || '');
+    folders.push({ id, name: text(link), unread: unread ? Number(unread[1]) : 0, inbox: id === '#inbox', url: id });
+  }
+  // Views of all the account's mail for the Unified Mailbox's All inboxes: All Mail, and a
+  // search for unread mail.
+  for (const view of [
+    { id: '#all', name: 'All Mail', view: 'all', url: '#all' },
+    { id: '#search/is:unread', name: 'Unread', view: 'unread', url: '#search/is%3Aunread' },
+  ]) {
+    const known = folders.find((folder) => folder.id === view.id);
+    if (known) known.view = view.view;
+    else folders.push({ ...view, unread: 0, inbox: false });
+  }
+  // The open folder: the longest folder id the address starts with (a message adds "/<id>").
+  let hash = location.hash || '#inbox';
+  try {
+    hash = decodeURIComponent(hash);
+  } catch (e) {}
+  const current = folders
+    .map((folder) => folder.id)
+    .filter((id) => hash === id || hash.startsWith(id + '/'))
+    .sort((a, b) => b.length - a.length)[0] || null;
+  // "Wed, Dec 31, 2025, 9:21 AM" or "Wed, 31 Dec 2025, 09:21".
+  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const time = (title) => {
+    const us = /([a-z]{3})[a-z]*\.? (\d{1,2}), (\d{4}),? (\d{1,2}):(\d{2})\s*([ap]m)?/i.exec(title);
+    const eu = /(\d{1,2}) ([a-z]{3})[a-z]*\.? (\d{4}),? (\d{1,2}):(\d{2})\s*([ap]m)?/i.exec(title);
+    const [month, day, year, hour, minute, half] = us
+      ? [us[1], us[2], us[3], us[4], us[5], us[6]]
+      : eu ? [eu[2], eu[1], eu[3], eu[4], eu[5], eu[6]] : [];
+    const index = months.indexOf((month || '').toLowerCase());
+    if (index < 0) return Date.parse(title) || null;
+    const hours = half ? (Number(hour) % 12) + (/pm/i.test(half) ? 12 : 0) : Number(hour);
+    return new Date(Number(year), index, Number(day), hours, Number(minute)).getTime();
+  };
+  const rows = [...document.querySelectorAll('tr.zA')].filter(shown);
+  if (rows.length && current) {
+    state.itemsFolder = current;
+    state.items = rows.slice(0, 100).map((row) => {
+      const thread = row.querySelector('[data-legacy-thread-id]')?.getAttribute('data-legacy-thread-id');
+      return {
+        from: text(row.querySelector('.yW')),
+        subject: text(row.querySelector('.bog')),
+        snippet: text(row.querySelector('.y2')).replace(/^-\s*/, ''),
+        time: time(row.querySelector('td.xW span[title]')?.getAttribute('title') || ''),
+        unread: row.classList.contains('zE'),
+        url: thread ? current + '/' + thread : '',
+      };
+    });
+  }
+  // The message opened for the Unified Mailbox's reading pane (`__atriumReading`, set by
+  // Atrium): the conversation's last expanded message, reported again only when it changes.
+  let message;
+  const reading = window.__atriumReading;
+  if (reading) {
+    const thread = reading.url.split('/').pop();
+    const heading = document.querySelector('h2.hP');
+    const headingThread = heading?.getAttribute('data-legacy-thread-id');
+    const open = heading && shown(heading) && (!headingThread || headingThread === thread)
+      ? [...document.querySelectorAll('.adn.ads')].filter(shown)
+      : [];
+    const last = open[open.length - 1];
+    const body = last?.querySelector('.a3s');
+    if (body) {
+      const sender = last.querySelector('.gD');
+      const address = sender?.getAttribute('email');
+      const name = sender?.getAttribute('name') || text(sender);
+      const found = {
+        url: reading.url,
+        from: address && address !== name ? name + ' <' + address + '>' : name,
+        to: [...last.querySelectorAll('.hb [email]')]
+          .map((person) => person.getAttribute('name') || person.getAttribute('email'))
+          .join(', '),
+        subject: text(heading),
+        time: time(last.querySelector('.g3')?.getAttribute('title') || ''),
+        html: body.innerHTML,
+      };
+      const key = [found.from, found.subject, found.time, found.html.length, open.length].join('|');
+      if (key !== reading.sent) {
+        reading.sent = key;
+        message = found;
+      }
+    }
+  }
+  return {
+    address: (/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(document.title) || [])[0],
+    direct: state.count,
+    folder: current,
+    items: state.itemsFolder === current ? state.items : [],
+    folders,
+    message,
+  };
 })()'''
 # Fallback while the poll has no value: the inbox title.
 title_regex = '^[^()]+ \((\d+)\) - '

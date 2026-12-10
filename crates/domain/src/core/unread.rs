@@ -101,6 +101,10 @@ struct PollResult {
     unread: Option<Unread>,
     /// The capture probe's `c`; anything but `true` (missing, null, malformed) is false.
     capturing: bool,
+    /// The unread value's `items`: the page's unread mail (see `mailbox`).
+    mail: Option<super::mailbox::PolledMailbox>,
+    /// The unread value's `message`: the message opened for the reading pane.
+    message: Option<super::mailbox::PolledMessage>,
 }
 
 impl PollResult {
@@ -122,6 +126,8 @@ impl PollResult {
             notifications,
             unread: polled_unread(value.get("u")),
             capturing: value.get("c").and_then(Value::as_bool).unwrap_or(false),
+            mail: super::mailbox::polled_mail(value.get("u")),
+            message: super::mailbox::polled_message(value.get("u")),
         })
     }
 }
@@ -224,6 +230,8 @@ impl Core {
         }
         if has_poll {
             effects.extend(self.apply_polled_unread(account_id, &service_id, poll.unread));
+            effects.extend(self.mail_polled(account_id, poll.mail));
+            effects.extend(self.message_polled(account_id, poll.message));
         }
         effects
     }

@@ -51,6 +51,26 @@ pub(super) fn unread_script(expression: &str) -> String {
     )
 }
 
+/// Opens `url` in the page: through the page's own `window.__atriumOpen(url)` if its service's
+/// poll set one and it returns `true` (a page without links, such as Zoho Mail, clicks the
+/// folder or message instead), else by loading it (absolute, or relative such as `#inbox/<id>`).
+pub(super) fn open_url_script(url: &str) -> String {
+    format!(
+        "(()=>{{const u={};const o=window.__atriumOpen;try{{if(typeof o==='function'&&o(u)===true)return;}}catch(e){{}}location.assign(u);}})()",
+        json_string(url)
+    )
+}
+
+/// Opens a message for the reading pane: notes its link in `window.__atriumReading`, from which
+/// the service's poll reports the message once it shows (`message`), then opens it.
+pub(super) fn read_mail_script(url: &str) -> String {
+    format!(
+        "(()=>{{window.__atriumReading={{url:{}}};{}}})()",
+        json_string(url),
+        open_url_script(url)
+    )
+}
+
 /// Forwards a click on a native notification to the page's notification object.
 pub(super) fn notification_click_script(shim_id: u64) -> String {
     format!("window.__atrium&&window.__atrium.click({shim_id})")

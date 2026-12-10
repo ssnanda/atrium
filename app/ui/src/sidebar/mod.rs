@@ -9,9 +9,10 @@ use uuid::Uuid;
 
 use crate::commands::send_command;
 use crate::glyphs::{ICON_BELL, ICON_BELL_OFF, ICON_GEAR, ICON_PLUS};
+use crate::mailbox::mailbox_unread;
 use crate::settings::{Tab, open_dialog};
 use crate::update::UpdateStatusSignal;
-use crate::widgets::{Icon, account_by_id, account_icon};
+use crate::widgets::{Icon, IconFace, account_by_id, account_icon, icon_view};
 use drag::{DragState, drag_style};
 
 fn badge_text(unread: u32) -> String {
@@ -32,6 +33,7 @@ pub(crate) fn Sidebar(snapshot: ReadSignal<Snapshot>) -> impl IntoView {
     });
     view! {
         <nav class="sidebar">
+            <MailboxButton snapshot=snapshot />
             <div
                 class="accounts"
                 node_ref=drag.list
@@ -54,10 +56,30 @@ pub(crate) fn Sidebar(snapshot: ReadSignal<Snapshot>) -> impl IntoView {
     }
 }
 
+/// The Unified Mailbox entry above the accounts, while it is turned on.
+#[component]
+fn MailboxButton(snapshot: ReadSignal<Snapshot>) -> impl IntoView {
+    let shown = Memo::new(move |_| snapshot.with(|snapshot| snapshot.settings.unified_mailbox));
+    let open = Memo::new(move |_| snapshot.with(|snapshot| snapshot.mailbox_open));
+    let unread = Memo::new(move |_| snapshot.with(mailbox_unread));
+    move || {
+        shown.get().then(|| {
+            view! {
+                <button class="acct mailbox-entry" class:active=move || open.get() title="Unified Mailbox"
+                    on:click=|_| send_command(UiCommand::OpenMailbox)>
+                    {icon_view(IconFace::Initials("\u{2709}".into()), "#475569", false)}
+                    {move || (unread.get() > 0).then(|| view! { <span class="badge">{badge_text(unread.get())}</span> })}
+                </button>
+            }
+        })
+    }
+}
+
 #[component]
 fn AccountButton(snapshot: ReadSignal<Snapshot>, drag: DragState, id: Uuid) -> impl IntoView {
     let account = account_by_id(snapshot, id);
-    let active = move || snapshot.with(|snapshot| snapshot.active == Some(id));
+    let active =
+        move || snapshot.with(|snapshot| snapshot.active == Some(id) && !snapshot.mailbox_open);
     let badge_when_muted =
         Memo::new(move |_| snapshot.with(|snapshot| snapshot.settings.badge_when_muted));
     let global_badge_style =

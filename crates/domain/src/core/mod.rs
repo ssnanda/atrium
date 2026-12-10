@@ -7,6 +7,7 @@ mod accounts;
 mod audio;
 mod icons;
 mod layout;
+mod mailbox;
 mod menus;
 mod messages;
 mod notifications;
@@ -57,6 +58,12 @@ pub struct Core {
     page_capture_detection: bool,
     active: Option<Uuid>,
     dialog_open: bool,
+    /// The Unified Mailbox covers the content area (see [`Core::mailbox_shown`]).
+    mailbox_open: bool,
+    /// The mail list each account's unread poll last reported (see `mailbox`).
+    mail: HashMap<Uuid, mailbox::PolledMailbox>,
+    /// The message in the mailbox's reading pane.
+    reading: Option<protocol::MailReading>,
     /// [`protocol::Snapshot::edit_request`] of the snapshot being emitted.
     edit_request: Option<EditRequest>,
     edit_seq: u32,
@@ -125,6 +132,9 @@ impl Core {
             page_capture_detection: false,
             active,
             dialog_open: false,
+            mailbox_open: false,
+            mail: HashMap::new(),
+            reading: None,
             edit_request: None,
             edit_seq: 0,
             window: WindowSize::default(),
@@ -234,6 +244,12 @@ impl Core {
     fn ui(&mut self, command: UiCommand) -> Vec<Effect> {
         match command {
             UiCommand::Select { account } => self.select(account),
+            UiCommand::OpenMailbox => self.open_mailbox(),
+            UiCommand::OpenMail { account, url } => self.open_mail(account, &url),
+            UiCommand::OpenMailFolder { account, url } => self.open_mail_folder(account, &url),
+            UiCommand::ReadMail { account, url } => self.read_mail(account, &url),
+            UiCommand::CloseMail => self.close_mail(),
+            UiCommand::OpenMailLink { url } => self.open_mail_link(&url),
             UiCommand::AddAccount {
                 service,
                 label,

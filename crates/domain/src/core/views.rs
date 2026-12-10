@@ -90,6 +90,14 @@ impl Core {
     pub(super) fn unload_view(&mut self, account_id: Uuid) -> Vec<Effect> {
         self.start_afresh(account_id);
         self.capturing.remove(&account_id);
+        self.mail.remove(&account_id);
+        if self
+            .reading
+            .as_ref()
+            .is_some_and(|reading| reading.account == account_id)
+        {
+            self.reading = None;
+        }
         if self.loaded_views.remove(&account_id) {
             vec![Effect::Destroy(account_id)]
         } else {

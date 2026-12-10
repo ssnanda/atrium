@@ -1,6 +1,7 @@
 //! The app settings and the settings of each account.
 
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 /// Width of the sidebar at the largest icon size (logical px). The actual width depends on
 /// [`AppSettings::icon_size`], see [`IconSize::sidebar_width`].
@@ -90,6 +91,10 @@ pub struct AppSettings {
     /// Ask where to save each download (a save dialog); otherwise downloads go straight into
     /// the Downloads folder.
     pub ask_download_location: bool,
+    /// Show the Unified Mailbox entry at the top of the sidebar.
+    pub unified_mailbox: bool,
+    /// The accounts whose unread mail the Unified Mailbox shows.
+    pub mailbox_accounts: Vec<Uuid>,
 }
 
 impl Default for AppSettings {
@@ -112,6 +117,8 @@ impl Default for AppSettings {
             hibernate_after_min: None,
             theme: Theme::Auto,
             ask_download_location: false,
+            unified_mailbox: false,
+            mailbox_accounts: Vec::new(),
         }
     }
 }

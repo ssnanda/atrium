@@ -33,6 +33,7 @@ impl Core {
             effects.extend(self.default_link_target_policies());
         }
         effects.extend(self.dnd_changed(previous.dnd));
+        effects.extend(self.mailbox_setting_changed());
         effects.extend(self.dock_badge());
         effects.push(self.emit());
         effects

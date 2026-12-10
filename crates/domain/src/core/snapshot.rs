@@ -38,6 +38,14 @@ impl Core {
             settings: self.settings().clone(),
             app: self.app_info.clone(),
             service_errors: self.registry.errors().to_vec(),
+            mailbox_open: self.mailbox_shown(),
+            mailbox: self.mailbox_items(),
+            mailbox_folders: self.mailbox_folders(),
+            mailbox_reading: self
+                .reading
+                .clone()
+                .filter(|_| self.mailbox_shown())
+                .map(Box::new),
         }
     }
 

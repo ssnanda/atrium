@@ -9,6 +9,7 @@ mod demo;
 mod demo_files;
 mod desktop;
 mod glyphs;
+mod mailbox;
 mod platform_texts;
 mod query;
 mod script_dialog;
@@ -109,6 +110,7 @@ fn App() -> impl IntoView {
 
     // Only notifies when the dialog flag actually flips, not on every snapshot.
     let dialog_open = Memo::new(move |_| snapshot.with(|snapshot| snapshot.dialog_open));
+    let mailbox_open = Memo::new(move |_| snapshot.with(|snapshot| snapshot.mailbox_open));
     let root = Memo::new(move |_| snapshot.with(root_class));
     let variables = Memo::new(move |_| snapshot.with(layout_variables));
     // A memo, so only a new request (not every snapshot) switches the tab.
@@ -126,6 +128,9 @@ fn App() -> impl IntoView {
             <Sidebar snapshot=snapshot />
             <Show when=move || dialog_open.get()>
                 <SettingsDialog snapshot=snapshot />
+            </Show>
+            <Show when=move || mailbox_open.get() && !dialog_open.get()>
+                <mailbox::MailboxPanel snapshot=snapshot />
             </Show>
         </div>
     }

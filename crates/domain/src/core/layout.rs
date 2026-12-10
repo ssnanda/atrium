@@ -27,9 +27,14 @@ impl Core {
         }
     }
 
-    /// The sidebar webview spans the whole window while the dialog is open.
+    /// Whether the dialog or the Unified Mailbox covers the content area.
+    pub(super) fn content_covered(&self) -> bool {
+        self.dialog_open || self.mailbox_shown()
+    }
+
+    /// The sidebar webview spans the whole window while the dialog or the mailbox is open.
     pub(super) fn sidebar_bounds(&self) -> Bounds {
-        let width = if self.dialog_open {
+        let width = if self.content_covered() {
             self.window.width
         } else {
             self.sidebar_width()
@@ -46,7 +51,7 @@ impl Core {
     /// window size or the sidebar width changed.
     pub(super) fn layout(&self) -> Vec<Effect> {
         let mut effects = vec![Effect::SetUiBounds(self.sidebar_bounds())];
-        if let (Some(active), false) = (self.active, self.dialog_open)
+        if let (Some(active), false) = (self.active, self.content_covered())
             && self.is_loaded(active)
         {
             effects.push(Effect::SetBounds {
@@ -64,13 +69,13 @@ impl Core {
 
     /// True if the account's view is the one on screen.
     pub(super) fn is_visible(&self, account_id: Uuid) -> bool {
-        self.active == Some(account_id) && !self.dialog_open
+        self.active == Some(account_id) && !self.content_covered()
     }
 
     /// Shows the active account's view (creating it if it is not loaded), unless the dialog
     /// covers the content.
     pub(super) fn show_active(&mut self) -> Vec<Effect> {
-        match (self.active, self.dialog_open) {
+        match (self.active, self.content_covered()) {
             (Some(active), false) if self.is_loaded(active) => vec![
                 Effect::SetBounds {
                     account: active,
