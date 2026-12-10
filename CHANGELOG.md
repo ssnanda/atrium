@@ -9,6 +9,12 @@ platform (see [Releasing](https://github.com/dfuchss/atrium/wiki/Releasing#chang
 
 ## [Unreleased]
 
+### Added
+
+#### All platforms
+
+- Zoho Mail as a built-in service, for any Zoho region (asked per account, default `zoho.com`). Its unread count adds Zoho Mail's unread mail and chats
+
 ## 0.7.0
 
 Downloads can ask where to save them: a new option in Settings → General opens a save dialog for each download instead of saving it straight into Downloads. Dragging a file onto a page, for example into a chat to send it, works again on macOS and Linux, and on macOS in every account, not only the one opened last.
