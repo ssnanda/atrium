@@ -21,7 +21,7 @@ pub fn remove_delivered_notifications(shown: &[(String, String)]) -> usize {
     }
     let center = NSUserNotificationCenter::defaultUserNotificationCenter();
     let mut removed = 0;
-    for notification in center.deliveredNotifications().iter() {
+    for notification in &center.deliveredNotifications() {
         let title = notification.title().map(|title| title.to_string());
         let body = notification.informativeText().map(|body| body.to_string());
         let matches = shown.iter().any(|(shown_title, shown_body)| {
