@@ -59,6 +59,10 @@ fn session_connection() -> zbus::Result<zbus::blocking::Connection> {
 /// Freedesktop sound theme name of an instant message.
 pub(crate) const NOTIFICATION_SOUND: &str = "message-new-instant";
 
+/// Nothing to withdraw: shown notifications cost nothing here once shown (the notification
+/// server or the toast keeps them), so they stay until the user dismisses them.
+pub(crate) fn withdraw_notifications(_shown: &[(String, String)], _logger: &Logger) {}
+
 /// Sets the program name of `GLib` to `identifier` before GTK starts. GTK takes the window's
 /// Wayland app id and the instance of its X11 `WM_CLASS` from it, which the desktop matches to
 /// the entry `<identifier>.desktop` or to an entry with `StartupWMClass=<identifier>`.

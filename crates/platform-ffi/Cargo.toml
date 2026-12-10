@@ -15,12 +15,15 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
     "block2",
+    "NSArray",
+    "NSEnumerator",
     "NSGeometry",
     "NSKeyValueObserving",
     "NSNotification",
     "NSObject",
     "NSOperation",
     "NSString",
+    "NSUserNotification",
     "NSUUID",
 ] }
 objc2-app-kit = { version = "0.3", default-features = false, features = [

@@ -69,6 +69,9 @@ pub(super) struct UnreadTracker {
     polled: HashSet<Uuid>,
     /// Accounts whose last poll result was unusable; logged once until a poll succeeds again.
     failing_polls: HashSet<Uuid>,
+    /// Accounts whose page holds the service's unread function (see `scripts::unread_script`);
+    /// a poll that finds it missing removes the account, and the next tick installs it again.
+    installed: HashSet<Uuid>,
 }
 
 impl UnreadTracker {
@@ -81,6 +84,22 @@ impl UnreadTracker {
         self.from_title.remove(&account_id);
         self.polled.remove(&account_id);
         self.failing_polls.remove(&account_id);
+        self.installed.remove(&account_id);
+    }
+
+    /// Whether the account's page holds the unread function, as far as the last poll told.
+    pub(super) fn is_installed(&self, account_id: Uuid) -> bool {
+        self.installed.contains(&account_id)
+    }
+
+    /// The account's page is gone (unloaded): its next page needs the unread function again.
+    pub(super) fn forget_page(&mut self, account_id: Uuid) {
+        self.installed.remove(&account_id);
+    }
+
+    /// Notes that the unread function was sent to the account's page (a poll corrects it).
+    pub(super) fn mark_installed(&mut self, account_id: Uuid) {
+        self.installed.insert(account_id);
     }
 
     /// Records a failed poll of `account_id`; returns the log line for its first failure only.
@@ -101,6 +120,8 @@ struct PollResult {
     unread: Option<Unread>,
     /// The capture probe's `c`; anything but `true` (missing, null, malformed) is false.
     capturing: bool,
+    /// `i`: whether the page holds the unread function; only an explicit `false` says no.
+    installed: bool,
 }
 
 impl PollResult {
@@ -122,6 +143,7 @@ impl PollResult {
             notifications,
             unread: polled_unread(value.get("u")),
             capturing: value.get("c").and_then(Value::as_bool).unwrap_or(false),
+            installed: value.get("i").and_then(Value::as_bool).unwrap_or(true),
         })
     }
 }
@@ -222,8 +244,12 @@ impl Core {
         if self.page_capture_detection {
             effects.extend(self.capture_changed(account_id, None, poll.capturing));
         }
-        if has_poll {
+        // A page without the unread function (reloaded since it was installed) says nothing
+        // about its unread: the next tick installs the function again.
+        if has_poll && poll.installed {
             effects.extend(self.apply_polled_unread(account_id, &service_id, poll.unread));
+        } else if has_poll {
+            self.unread.installed.remove(&account_id);
         }
         effects
     }

@@ -75,6 +75,8 @@ pub struct Core {
     last_activity_ms: HashMap<Uuid, u64>,
     /// Latest wall clock reading (ticks and resumes).
     last_tick_ms: Option<u64>,
+    /// Last poll (tick clock) of each loaded account (see `tick::BACKGROUND_POLL_MS`).
+    last_poll_ms: HashMap<Uuid, u64>,
     /// A sleep was detected and not yet handled; the next resume does it.
     slept: bool,
     /// Accounts checked after a wake (`AfterWake::Check`) that have not answered a poll yet,
@@ -137,6 +139,7 @@ impl Core {
             capturing: HashMap::new(),
             last_activity_ms: HashMap::new(),
             last_tick_ms: None,
+            last_poll_ms: HashMap::new(),
             slept: false,
             wake_checks: HashMap::new(),
             favicon_attempts: HashMap::new(),

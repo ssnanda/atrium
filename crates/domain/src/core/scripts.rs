@@ -36,19 +36,19 @@ pub(super) fn init_script(service: &ServiceDef, account: &Account, capture_probe
     script
 }
 
-/// Drains the shim's notification queue and returns it with the value [`unread_script`] left
-/// in the shim and the capture probe's answer (`c`), as one JSON string. Fixed text, so it
-/// parses whatever a service's expression looks like, and a value that is no JSON cannot cost
-/// the drained notifications.
-pub(super) const POLL_SCRIPT: &str = "(()=>{const m=window.__atrium;if(!m)return JSON.stringify({n:[],u:null});let u=null;try{u=JSON.parse(JSON.stringify(m.unread))}catch(e){}m.unread=null;let c=false;try{c=m.capturing?.()===true}catch(e){}return JSON.stringify({n:m.drain(),u:u,c:c});})()";
+/// Drains the shim's notification queue and returns it with the value of the unread function
+/// [`unread_script`] installed (`u`), the capture probe's answer (`c`) and whether that function
+/// is installed (`i`), as one JSON string. Fixed text, so it parses whatever a service's
+/// expression looks like, and a value that is no JSON cannot cost the drained notifications.
+/// The unread value is encoded once and spliced in, not encoded, parsed and encoded again.
+pub(super) const POLL_SCRIPT: &str = r#"(()=>{const m=window.__atrium;if(!m)return'{"n":[],"u":null}';const f=m.unread,i=typeof f==='function';let u;if(i){try{u=JSON.stringify(f())}catch(e){}}let c=false;try{c=m.capturing?.()===true}catch(e){}return'{"n":'+JSON.stringify(m.drain())+',"u":'+(typeof u==='string'?u:'null')+',"c":'+c+',"i":'+i+'}';})()"#;
 
-/// Evaluates a service's unread expression into the shim for the next [`POLL_SCRIPT`]. A script
-/// of its own: a syntax error in the expression fails only this evaluation, not the drain.
-/// Not `new Function`, which pages without CSP `unsafe-eval` refuse.
+/// Installs a service's unread expression in the shim as the function [`POLL_SCRIPT`] calls:
+/// sent once per page, and again when a poll reports it missing (after a reload), instead of
+/// with every poll. A script of its own: a syntax error in the expression fails only this
+/// evaluation, not the drain. Not `new Function`, which pages without CSP `unsafe-eval` refuse.
 pub(super) fn unread_script(expression: &str) -> String {
-    format!(
-        "(()=>{{const m=window.__atrium;if(!m)return;m.unread=null;try{{m.unread=(\n{expression}\n)}}catch(e){{}}}})()"
-    )
+    format!("(()=>{{const m=window.__atrium;if(!m)return;m.unread=()=>(\n{expression}\n);}})()")
 }
 
 /// Forwards a click on a native notification to the page's notification object.

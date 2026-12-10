@@ -8,6 +8,13 @@ use super::{Core, Effect, MS_PER_MINUTE, scripts};
 /// A gap between two clock readings longer than this means the computer was asleep.
 pub(super) const SLEEP_GAP_MS: u64 = 30_000;
 
+/// Views in the background are polled this often; the shown one every tick. Each poll wakes the
+/// page's web process, which the engine otherwise throttles while the view is hidden.
+pub(super) const BACKGROUND_POLL_MS: u64 = 3_000;
+
+/// Ticks arrive about a second apart, not exactly: a background poll is due this much early.
+const TICK_SLACK_MS: u64 = 500;
+
 impl Core {
     pub(super) fn tick(&mut self, now_ms: u64) -> Vec<Effect> {
         if !self.started {
@@ -21,7 +28,7 @@ impl Core {
         let hibernated = self.hibernate_idle_accounts(now_ms);
         let any_hibernated = !hibernated.is_empty();
         effects.extend(hibernated);
-        effects.extend(self.poll_effects());
+        effects.extend(self.poll_effects(now_ms));
         if any_hibernated {
             effects.push(self.emit());
         }
@@ -85,18 +92,22 @@ impl Core {
         idle
     }
 
-    /// One poll per loaded view, which drains its notifications, preceded by the evaluation
-    /// of the service's unread expression if it has one.
-    fn poll_effects(&self) -> Vec<Effect> {
+    /// One poll per loaded view that is due (see [`Core::poll_due`]), which drains its
+    /// notifications and reads its unread, preceded by the installation of the service's
+    /// unread function where the page does not hold it yet.
+    fn poll_effects(&mut self, now_ms: u64) -> Vec<Effect> {
         let mut effects = vec![];
+        let mut polled = vec![];
         for account in &self.persisted.accounts {
             let Some(service) = self.registry.get(&account.service) else {
                 continue;
             };
-            if !self.is_loaded(account.id) {
+            if !self.is_loaded(account.id) || !self.poll_due(account.id, now_ms) {
                 continue;
             }
-            if let Some(expression) = &service.unread.poll {
+            if let Some(expression) = &service.unread.poll
+                && !self.unread.is_installed(account.id)
+            {
                 effects.push(Effect::Eval {
                     account: account.id,
                     script: scripts::unread_script(expression),
@@ -106,7 +117,23 @@ impl Core {
                 account: account.id,
                 script: scripts::POLL_SCRIPT.into(),
             });
+            polled.push(account.id);
+        }
+        for account_id in polled {
+            self.unread.mark_installed(account_id);
+            self.last_poll_ms.insert(account_id, now_ms);
         }
         effects
+    }
+
+    /// The shown account and accounts awaiting a wake check are polled every tick, the others
+    /// every [`BACKGROUND_POLL_MS`]; a clock that went backwards makes a poll due.
+    fn poll_due(&self, account_id: Uuid, now_ms: u64) -> bool {
+        if self.active == Some(account_id) || self.wake_checks.contains_key(&account_id) {
+            return true;
+        }
+        self.last_poll_ms.get(&account_id).is_none_or(|&last| {
+            now_ms < last || now_ms - last + TICK_SLACK_MS >= BACKGROUND_POLL_MS
+        })
     }
 }

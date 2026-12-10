@@ -50,6 +50,10 @@ pub(crate) use shortcuts::install_shortcuts;
 /// `tauri-winrt-notification` and the toasts of `notification_links` name it.
 pub(crate) const NOTIFICATION_SOUND: &str = "IM";
 
+/// Nothing to withdraw: shown notifications cost nothing here once shown (the notification
+/// server or the toast keeps them), so they stay until the user dismisses them.
+pub(crate) fn withdraw_notifications(_shown: &[(String, String)], _logger: &Logger) {}
+
 /// Gives the process the `AppUserModelID` `identifier`, before any window exists: the taskbar
 /// groups Atrium's windows by it, and a Start menu shortcut with the same id gives them its
 /// name and icon. The notification plugin shows notifications under the same id, except for a

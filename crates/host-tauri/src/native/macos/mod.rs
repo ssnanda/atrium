@@ -24,6 +24,23 @@ use crate::{Feed, Input, Logger, port_err};
 /// other strings are looked up as named system sounds, unknown names play nothing).
 pub(crate) const NOTIFICATION_SOUND: &str = "NSUserNotificationDefaultSoundName";
 
+/// Removes the notifications in `shown` (title and body) from Notification Center, on a
+/// thread of its own: each call to Notification Center waits for the notification daemon.
+/// Each one the notification plugin still waits on keeps a thread and a main-thread timer that
+/// asks the daemon twice a second whether it is still there; removing it ends both.
+pub(crate) fn withdraw_notifications(shown: &[(String, String)], logger: &Logger) {
+    if shown.is_empty() {
+        return;
+    }
+    let (shown, job_logger) = (shown.to_vec(), logger.clone());
+    crate::logger::spawn_logged("withdraw-notifications", logger, move || {
+        let removed = platform_ffi::remove_delivered_notifications(&shown);
+        if removed > 0 {
+            job_logger.log(&format!("withdrew {removed} notifications"));
+        }
+    });
+}
+
 /// Nothing to do: macOS knows the app by its bundle.
 pub(crate) fn set_app_id(_identifier: &str) {}
 

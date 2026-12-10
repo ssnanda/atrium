@@ -9,6 +9,19 @@ platform (see [Releasing](https://github.com/dfuchss/atrium/wiki/Releasing#chang
 
 ## [Unreleased]
 
+### Changed
+
+#### All platforms
+
+- Accounts in the background are checked for unread messages and notifications every 3 seconds instead of every second, so their pages can rest; the shown account is still checked every second
+- Each check is one call into the page instead of two, and a service's unread script is sent once per page load instead of with every check
+
+### Fixed
+
+#### macOS
+
+- Notifications nobody clicked no longer keep a thread and a twice-a-second check on the main thread running for good: an account's notifications leave Notification Center once you open the account, or bring the window to the front while it is shown
+
 ## 0.7.0
 
 Downloads can ask where to save them: a new option in Settings → General opens a save dialog for each download instead of saving it straight into Downloads. Dragging a file onto a page, for example into a chat to send it, works again on macOS and Linux, and on macOS in every account, not only the one opened last.

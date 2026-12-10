@@ -184,7 +184,7 @@ fn bad_poll_json_is_logged_once_until_it_recovers() {
 }
 
 #[test]
-fn the_tick_evaluates_the_expression_apart_from_the_drain() {
+fn the_tick_installs_the_expression_once_apart_from_the_drain() {
     let mut core = core_with_polled_service();
     let effects = core.handle(Input::Tick { now_ms: 1000 });
     match effects.as_slice() {
@@ -193,23 +193,55 @@ fn the_tick_evaluates_the_expression_apart_from_the_drain() {
             Effect::Poll { script: drain, .. },
             ..,
         ] => {
-            assert!(unread.contains("m.unread=(\n1+1\n)"), "{unread}");
+            assert!(unread.contains("m.unread=()=>(\n1+1\n)"), "{unread}");
             assert_eq!(drain, scripts::POLL_SCRIPT);
         }
         other => panic!("{other:?}"),
     }
+    // Installed: later ticks only poll.
+    polled(&mut core, r#"{"n":[],"u":2,"i":true}"#);
+    let effects = core.handle(Input::Tick { now_ms: 2000 });
+    assert!(
+        matches!(effects.as_slice(), [Effect::Poll { .. }]),
+        "{effects:?}"
+    );
+}
+
+#[test]
+fn a_page_without_the_function_gets_it_again_and_keeps_its_unread() {
+    let mut core = core_with_polled_service();
+    core.handle(Input::Tick { now_ms: 1000 });
+    polled(&mut core, r#"{"n":[],"u":4,"i":true}"#);
+    // The page reloaded: no value, but the count stays until the function is back.
+    let effects = polled(&mut core, r#"{"n":[],"u":null,"i":false}"#);
+    assert!(badges(&effects).is_empty(), "{effects:?}");
+    assert_eq!(core.snapshot().accounts[0].unread, 4);
+    let effects = core.handle(Input::Tick { now_ms: 2000 });
+    assert!(matches!(
+        effects.as_slice(),
+        [Effect::Eval { .. }, Effect::Poll { .. }]
+    ));
+}
+
+#[test]
+fn background_views_are_polled_less_often() {
+    let (mut core, _) = started(vec![account(1, "discord", "A"), account(2, "discord", "B")]);
+    assert_eq!(core.snapshot().active, Some(id(1)));
+    let mut polled_at = |now_ms| polls(&core.handle(Input::Tick { now_ms }));
+    assert_eq!(polled_at(1_000), vec![id(1), id(2)]);
+    assert_eq!(polled_at(2_000), vec![id(1)]);
+    assert_eq!(polled_at(3_000), vec![id(1)]);
+    // About a second apart, a little early still counts.
+    assert_eq!(polled_at(3_990), vec![id(1), id(2)]);
+    assert_eq!(polled_at(5_000), vec![id(1)]);
 }
 
 #[test]
 fn a_broken_expression_stays_out_of_the_drain_script() {
     let broken = "1})();document.title='x';(()=>{(";
     let script = scripts::unread_script(broken);
-    assert!(
-        script.starts_with(
-            "(()=>{const m=window.__atrium;if(!m)return;m.unread=null;try{m.unread=(\n"
-        )
-    );
-    assert!(script.ends_with("\n)}catch(e){}})()"));
+    assert!(script.starts_with("(()=>{const m=window.__atrium;if(!m)return;m.unread=()=>(\n"));
+    assert!(script.ends_with("\n);})()"));
     assert!(!scripts::POLL_SCRIPT.contains(broken));
     // A trailing line comment cannot swallow the closing parenthesis.
     assert!(scripts::unread_script("1 // count").contains("1 // count\n)"));
@@ -223,7 +255,7 @@ fn tick_script_exact_and_unknown_account() {
         effects,
         vec![Effect::Poll {
             account: id(1),
-            script: "(()=>{const m=window.__atrium;if(!m)return JSON.stringify({n:[],u:null});let u=null;try{u=JSON.parse(JSON.stringify(m.unread))}catch(e){}m.unread=null;let c=false;try{c=m.capturing?.()===true}catch(e){}return JSON.stringify({n:m.drain(),u:u,c:c});})()".into()
+            script: r#"(()=>{const m=window.__atrium;if(!m)return'{"n":[],"u":null}';const f=m.unread,i=typeof f==='function';let u;if(i){try{u=JSON.stringify(f())}catch(e){}}let c=false;try{c=m.capturing?.()===true}catch(e){}return'{"n":'+JSON.stringify(m.drain())+',"u":'+(typeof u==='string'?u:'null')+',"c":'+c+',"i":'+i+'}';})()"#.into()
         }]
     );
     assert!(matches!(

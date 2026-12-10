@@ -29,6 +29,7 @@
 mod audio;
 mod capture;
 mod configuration;
+mod notifications;
 mod reload;
 mod stacking;
 mod wake;
@@ -60,6 +61,7 @@ use crate::{
 pub use audio::set_audio_muted;
 pub use capture::observe_capture;
 pub use configuration::{forbid_automatic_windows, service_configuration};
+pub use notifications::remove_delivered_notifications;
 pub use reload::reload_from_origin;
 pub use stacking::{bring_to_front, send_to_back};
 pub use wake::observe_screens_wake;

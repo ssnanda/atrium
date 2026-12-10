@@ -303,6 +303,7 @@ fn setup(
     let (window, size) = build_window_with_sidebar(app, dev, &persisted.settings.app)?;
     // Needs the sidebar webview and must precede the service views: see `install_dialogs`.
     host.install_dialogs();
+    host.withdraw_notifications_on_focus();
 
     let mut core = Core::new(
         Catalog::builtin(),

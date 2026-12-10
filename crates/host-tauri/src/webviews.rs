@@ -205,14 +205,18 @@ impl<R: Runtime> WebviewHost for TauriHost<R> {
 
     fn show(&self, account: Uuid) -> PortResult {
         let webview = self.webview(account)?;
-        native::set_visible(&webview, true)
+        native::set_visible(&webview, true)?;
+        self.account_shown(account);
+        Ok(())
     }
 
     fn hide(&self, account: Uuid) -> PortResult {
+        self.account_hidden(account);
         native::set_visible(&self.webview(account)?, false)
     }
 
     fn destroy(&self, account: Uuid) -> PortResult {
+        self.account_hidden(account);
         lock_ignoring_poison(&self.muted_accounts).remove(&account);
         // The windows share the account's data store and login: they go with the view.
         for label in popup_labels(&self.app, account) {
